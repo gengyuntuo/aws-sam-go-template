@@ -18,6 +18,7 @@
 │   ├── router/          # Gin 路由
 │   └── service/         # 业务逻辑层
 ├── .env.example
+├── docker-compose.yml
 ├── Makefile
 └── template.yaml
 ```
@@ -42,23 +43,26 @@ Swagger UI：
 http://localhost:8080/swagger/index.html
 ```
 
-启动时会自动迁移 `users` 表。用户接口如下：
+## 本地依赖栈
 
-| 方法 | 路径 | 说明 |
-| --- | --- | --- |
-| `POST` | `/api/v1/users` | 创建用户 |
-| `GET` | `/api/v1/users` | 查询用户列表 |
-| `GET` | `/api/v1/users/:id` | 查询用户 |
-| `PUT` | `/api/v1/users/:id` | 更新用户 |
-| `DELETE` | `/api/v1/users/:id` | 删除用户 |
+```shell
+docker compose up -d
+```
 
-创建或更新请求：
+会启动以下组件：
 
-```json
-{
-  "name": "Alice",
-  "email": "alice@example.com"
-}
+| 服务           | 地址                    |
+|----------------|-------------------------|
+| MySQL          | `127.0.0.1:3306`        |
+| Redis          | `127.0.0.1:6379`        |
+| MinIO          | `http://127.0.0.1:9000` |
+| MinIO Console  | `http://127.0.0.1:9001` |
+| DynamoDB Local | `http://127.0.0.1:8000` |
+
+如果直接用 compose 启动应用：
+
+```shell
+docker compose up --build app
 ```
 
 ## 测试与构建
@@ -66,6 +70,7 @@ http://localhost:8080/swagger/index.html
 ```shell
 make test
 make build
+mkdocs build
 ```
 
 ## AWS SAM 部署

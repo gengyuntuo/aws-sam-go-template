@@ -16,9 +16,8 @@ build-GinFunction:
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o "$(ARTIFACTS_DIR)/bootstrap" ./cmd/server
 
 install-hooks:
-lefthook install --force
+	lefthook install --force
 
 hooks:
-lefthook run pre-commit
-lefthook run pre-push
-
+	lefthook run pre-commit
+	lefthook run pre-push

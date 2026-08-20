@@ -10,3 +10,4 @@
 .aws-sam/
 .env
 bin/
+site/

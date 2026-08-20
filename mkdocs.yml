@@ -1,0 +1,12 @@
+site_name: AWS SAM Gin
+site_description: Gin + GORM + MySQL REST API documentation
+
+theme:
+  name: readthedocs
+
+docs_dir: docs
+site_dir: site
+
+nav:
+  - Home: index.md
+  - API: api.md

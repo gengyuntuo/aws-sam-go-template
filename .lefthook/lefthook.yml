@@ -1,0 +1,14 @@
+pre-commit:
+  commands:
+    gofmt:
+      run: gofmt -s -w .
+      root: .
+    govet:
+      run: go vet ./...
+      root: .
+
+pre-push:
+  commands:
+    gotest:
+      run: go test ./...
+      root: .
