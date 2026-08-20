@@ -25,9 +25,6 @@ func Recovery(logger *zap.Logger) gin.HandlerFunc {
 			zap.String("method", c.Request.Method),
 		)
 
-		c.AbortWithStatusJSON(
-			http.StatusInternalServerError,
-			dto.NewErrorResponse(InternalErrorCode, "internal server error"),
-		)
+		dto.Fail(c, http.StatusInternalServerError, InternalErrorCode, "internal server error")
 	})
 }

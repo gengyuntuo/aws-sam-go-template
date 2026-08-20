@@ -36,3 +36,7 @@ func NewUserListResponse(users []model.User) []UserResponse {
 	}
 	return response
 }
+
+type UserResponseDoc = Response[UserResponse]
+type UserListResponseDoc = Response[[]UserResponse]
+type ErrorResponseDoc = Response[any]

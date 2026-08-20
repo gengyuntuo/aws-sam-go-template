@@ -68,6 +68,11 @@ docker compose up -d
 docker compose up --build app
 ```
 
+`app` 服务会通过 `.env` 读取环境变量，并使用其中的变量连接 compose 内部服务。
+
+除根接口和 health 接口外，所有 API 都使用统一响应结构 `{code,msg,data}`。
+实现方式参考: [response.go](internal/dto/response.go) swag 对泛型支持不佳，为了方便文档展示，
+可以使用 `type UserResponseDoc = Response[UserResponse]` 来定义类型。
 API 返回字段统一使用 camelCase，例如 `createdAt`、`updatedAt`。
 
 ## 测试与构建

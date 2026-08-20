@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"aws-sam-gin/internal/dto"
+
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -17,13 +18,14 @@ func NewHealth(db *gorm.DB) *Health {
 }
 
 // Check godoc
-// @Summary 健康检查
-// @Description 检查 API 及已配置数据库的健康状态。
-// @Tags 系统
-// @Produce json
-// @Success 200 {object} dto.HealthResponse
-// @Failure 503 {object} dto.HealthResponse
-// @Router /api/v1/health [get]
+//
+//	@Summary		健康检查
+//	@Description	检查 API 及已配置数据库的健康状态。
+//	@Tags			系统
+//	@Produce		json
+//	@Success		200	{object}	dto.HealthResponse
+//	@Failure		503	{object}	dto.HealthResponse
+//	@Router			/api/v1/health [get]
 func (h *Health) Check(c *gin.Context) {
 	response := dto.HealthResponse{Status: "ok"}
 

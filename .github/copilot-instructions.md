@@ -42,6 +42,7 @@ Tools / versions:
 - Layered architecture and constructor functions
   - Use the repository/service/handler constructors to assemble dependencies (no global singletons).
 - DTOs (internal/dto) isolate HTTP request/response shapes from internal models (internal/model).
+- Except for `/` and `/api/v1/health`, API responses use the unified `{code,msg,data}` envelope.
 - API responses use camelCase JSON field names.
 - Error handling mapping in handlers:
   - gorm.ErrRecordNotFound -> 404

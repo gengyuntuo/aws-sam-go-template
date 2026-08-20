@@ -36,6 +36,9 @@ func TestCreateUserWithoutDatabase(t *testing.T) {
 	if recorder.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected status %d, got %d", http.StatusServiceUnavailable, recorder.Code)
 	}
+	if recorder.Body.String() != `{"code":1,"msg":"database unavailable"}` {
+		t.Fatalf("unexpected response body: %s", recorder.Body.String())
+	}
 }
 
 func TestGetUserRejectsInvalidID(t *testing.T) {
@@ -47,6 +50,9 @@ func TestGetUserRejectsInvalidID(t *testing.T) {
 
 	if recorder.Code != http.StatusBadRequest {
 		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, recorder.Code)
+	}
+	if recorder.Body.String() != `{"code":1,"msg":"invalid user id"}` {
+		t.Fatalf("unexpected response body: %s", recorder.Body.String())
 	}
 }
 

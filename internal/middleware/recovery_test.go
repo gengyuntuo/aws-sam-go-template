@@ -24,7 +24,7 @@ func TestRecovery(t *testing.T) {
 	if recorder.Code != http.StatusInternalServerError {
 		t.Fatalf("expected status %d, got %d", http.StatusInternalServerError, recorder.Code)
 	}
-	if recorder.Body.String() != `{"code":1,"message":"internal server error"}` {
+	if recorder.Body.String() != `{"code":1,"msg":"internal server error"}` {
 		t.Fatalf("unexpected response body: %s", recorder.Body.String())
 	}
 }
