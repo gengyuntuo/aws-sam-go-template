@@ -42,6 +42,7 @@ Tools / versions:
 - Layered architecture and constructor functions
   - Use the repository/service/handler constructors to assemble dependencies (no global singletons).
 - DTOs (internal/dto) isolate HTTP request/response shapes from internal models (internal/model).
+- API responses use camelCase JSON field names.
 - Error handling mapping in handlers:
   - gorm.ErrRecordNotFound -> 404
   - duplicated-key errors -> 409 (handler code checks errors.Is against the duplicated key error)

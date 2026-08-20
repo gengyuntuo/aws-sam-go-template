@@ -7,6 +7,7 @@ import (
 
 	"aws-sam-gin/internal/config"
 	"aws-sam-gin/internal/model"
+
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 )

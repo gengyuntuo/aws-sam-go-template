@@ -1,19 +1,24 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
 	"time"
+
+	"github.com/joho/godotenv"
 )
 
 type Config struct {
-	Server   Server
-	Database Database
+	Server          Server
+	Database        Database
+	EnableSwaggerUI bool
 }
 
 type Server struct {
 	Port              string
+	GinMode           string
 	ReadHeaderTimeout time.Duration
 	ShutdownTimeout   time.Duration
 }
@@ -26,6 +31,10 @@ type Database struct {
 }
 
 func Load() (Config, error) {
+	if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return Config{}, fmt.Errorf("load .env: %w", err)
+	}
+
 	maxIdleConns, err := intEnv("DB_MAX_IDLE_CONNS", 10)
 	if err != nil {
 		return Config{}, err
@@ -39,6 +48,7 @@ func Load() (Config, error) {
 	return Config{
 		Server: Server{
 			Port:              stringEnv("PORT", "8080"),
+			GinMode:           stringEnv("GIN_MODE", "debug"),
 			ReadHeaderTimeout: 5 * time.Second,
 			ShutdownTimeout:   10 * time.Second,
 		},
@@ -48,6 +58,7 @@ func Load() (Config, error) {
 			MaxOpenConns:    maxOpenConns,
 			ConnMaxLifetime: time.Hour,
 		},
+		EnableSwaggerUI: boolEnv("ENABLE_SWAGGER_UI", false),
 	}, nil
 }
 
@@ -69,4 +80,17 @@ func intEnv(key string, fallback int) (int, error) {
 		return 0, fmt.Errorf("%s must be a non-negative integer", key)
 	}
 	return parsed, nil
+}
+
+func boolEnv(key string, fallback bool) bool {
+	value := os.Getenv(key)
+	if value == "" {
+		return fallback
+	}
+
+	parsed, err := strconv.ParseBool(value)
+	if err != nil {
+		return fallback
+	}
+	return parsed
 }

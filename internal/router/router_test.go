@@ -14,7 +14,7 @@ func TestHealth(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
 
-	New(nil).ServeHTTP(recorder, request)
+	New(nil, false, nil).ServeHTTP(recorder, request)
 
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("expected status %d, got %d", http.StatusOK, recorder.Code)
@@ -31,7 +31,7 @@ func TestCreateUserWithoutDatabase(t *testing.T) {
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/users", body)
 	request.Header.Set("Content-Type", "application/json")
 
-	New(nil).ServeHTTP(recorder, request)
+	New(nil, false, nil).ServeHTTP(recorder, request)
 
 	if recorder.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected status %d, got %d", http.StatusServiceUnavailable, recorder.Code)
@@ -43,7 +43,7 @@ func TestGetUserRejectsInvalidID(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/users/invalid", nil)
 
-	New(nil).ServeHTTP(recorder, request)
+	New(nil, false, nil).ServeHTTP(recorder, request)
 
 	if recorder.Code != http.StatusBadRequest {
 		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, recorder.Code)
@@ -55,7 +55,19 @@ func TestSwaggerDocument(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/swagger/doc.json", nil)
 
-	New(nil).ServeHTTP(recorder, request)
+	New(nil, false, nil).ServeHTTP(recorder, request)
+
+	if recorder.Code != http.StatusNotFound {
+		t.Fatalf("expected status %d, got %d", http.StatusNotFound, recorder.Code)
+	}
+}
+
+func TestSwaggerDocumentEnabled(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodGet, "/swagger/doc.json", nil)
+
+	New(nil, true, nil).ServeHTTP(recorder, request)
 
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("expected status %d, got %d", http.StatusOK, recorder.Code)

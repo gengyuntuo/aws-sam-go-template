@@ -6,12 +6,13 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
 )
 
 func TestRecovery(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	engine := gin.New()
-	engine.Use(Recovery())
+	engine.Use(Recovery(zap.NewNop()))
 	engine.GET("/panic", func(*gin.Context) {
 		panic("unexpected error")
 	})
@@ -23,7 +24,7 @@ func TestRecovery(t *testing.T) {
 	if recorder.Code != http.StatusInternalServerError {
 		t.Fatalf("expected status %d, got %d", http.StatusInternalServerError, recorder.Code)
 	}
-	if recorder.Body.String() != `{"code":1,"message":"abc"}` {
+	if recorder.Body.String() != `{"code":1,"message":"internal server error"}` {
 		t.Fatalf("unexpected response body: %s", recorder.Body.String())
 	}
 }

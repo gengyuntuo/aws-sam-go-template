@@ -10,15 +10,18 @@ import (
 	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
+	"go.uber.org/zap"
 	"gorm.io/gorm"
 )
 
-func New(db *gorm.DB) *gin.Engine {
+func New(db *gorm.DB, enableSwaggerUI bool, logger *zap.Logger) *gin.Engine {
 	engine := gin.New()
-	engine.Use(gin.Logger(), middleware.Recovery())
+	engine.Use(middleware.RequestLogger(logger), middleware.Recovery(logger))
 
 	engine.GET("/", handler.Root)
-	engine.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	if enableSwaggerUI {
+		engine.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	}
 
 	health := handler.NewHealth(db)
 	users := handler.NewUser(service.NewUser(repository.NewUser(db)))

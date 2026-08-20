@@ -31,13 +31,16 @@ set -a && . ./.env && set +a
 make run
 ```
 
+也可以直接在项目根目录放置 `.env` 文件，程序启动时会自动读取。
+`GIN_MODE=debug` 时日志输出为 Console，`GIN_MODE=release` 时输出为 JSON。
+
 `DATABASE_DSN` 为空时应用可以在无数据库模式下启动。配置 DSN 后，启动时会建立并检查 MySQL 连接。
 
 ```shell
 curl http://localhost:8080/api/v1/health
 ```
 
-Swagger UI：
+Swagger UI（默认关闭，设置 `ENABLE_SWAGGER_UI=true` 后开启）：
 
 ```text
 http://localhost:8080/swagger/index.html
@@ -64,6 +67,8 @@ docker compose up -d
 ```shell
 docker compose up --build app
 ```
+
+API 返回字段统一使用 camelCase，例如 `createdAt`、`updatedAt`。
 
 ## 测试与构建
 
