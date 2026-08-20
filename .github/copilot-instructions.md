@@ -1,73 +1,51 @@
 # Copilot Instructions for aws-sam-gin
 
-Purpose: quick reference for Copilot sessions to understand how this repo is built, run, and organized.
+Quick reference for working in this repository.
 
-1) Build, test, and related commands
+## Build, test, and lint
 
-- Run locally (Unix):
-  - cp .env.example .env
-  - (load env) and then: make run
-- Run locally (Windows, PowerShell):
-  - copy .env.example .env
-  - $Env:DATABASE_DSN = "..."; make run
+- Local run:
+  - `cp .env.example .env`
+  - `set -a && . ./.env && set +a`
+  - `make run`
+- Full test suite: `make test` or `go test ./...`
+- Single package test: `go test ./internal/router -v`
+- Single test: `go test ./internal/router -run '^TestSwaggerDocument$' -v`
+- Build binary: `make build`
+- Generate Swagger: `make swagger`
+- Build Lambda bootstrap: `make build-GinFunction`
+- Repo hooks:
+  - `make install-hooks`
+  - `make hooks`
+  - pre-commit runs `gofmt -s -w .` and `go vet ./...`
+  - pre-push runs `go test ./...`
+- Go version is pinned in `go.mod` (`go 1.25.0`).
 
-Makefile targets (preferred):
-- make run         # go run ./cmd/server
-- make test        # go test ./... (full suite)
-- make build       # go build -o bin/server ./cmd/server
-- make swagger     # generate swagger docs via swag (swag init)
-- make build-GinFunction  # build bootstrap for AWS SAM (GOOS=linux)
+## High-level architecture
 
-Single-test examples:
-- Run a single package: go test ./internal/router -v
-- Run a single named test: go test ./internal/router -run ^TestMyCase$ -v
+- `cmd/server/main.go` loads config, sets Gin mode, builds the zap logger, and starts the HTTP app.
+- `internal/config` loads env vars and auto-reads `.env` via `godotenv`.
+- `internal/app` opens the DB, runs migrations, wires the router, and handles graceful shutdown.
+- `internal/router` creates the Gin engine, installs request logging and recovery middleware, exposes `/`, optional `/swagger/*any`, and `/api/v1`.
+- `internal/handler` contains HTTP handlers; `service -> repository -> model` is the core business/data flow.
+- `internal/database` uses GORM/MySQL and supports DB-less mode when `DATABASE_DSN` is empty.
+- `internal/logging` centralizes zap setup: Console in non-release modes, JSON in release.
+- `cmd/sqs-handler` is a separate AWS Lambda entrypoint for SQS processing.
+- `docs/` contains generated Swagger output; `mkdocs.yml` drives the GitHub Pages docs site.
 
-Tools / versions:
-- Go: defined in go.mod (go 1.25.0)
-- Swagger generator: github.com/swaggo/swag (used by make swagger)
+## Key conventions
 
-2) High-level architecture
-
-- Entry point: cmd/server/main.go — loads config and calls internal/app.Run.
-- App lifecycle: internal/app — opens DB (internal/database), runs migrations, creates HTTP server and graceful shutdown.
-- HTTP layer: internal/router builds a Gin engine, registers middleware and routes. Handlers live in internal/handler.
-- Layers & wiring pattern (explicit DI): handler -> service -> repository -> model
-  - Example wiring: handler.NewUser(service.NewUser(repository.NewUser(db)))
-- Persistence: GORM (internal/database) with MySQL driver. If DATABASE_DSN is empty, Open returns nil and the app runs in DB-less mode (repository returns ErrDatabaseUnavailable).
-- API surface & docs: Swagger source in docs/swagger.yaml and generated docs in docs. make swagger runs swag init to refresh docs.
-- Serverless: template.yaml contains an AWS SAM resource (GinFunction). make build-GinFunction and the Makefile support building a bootstrap for Lambda.
-
-3) Key repository conventions and patterns
-
-- Layered architecture and constructor functions
-  - Use the repository/service/handler constructors to assemble dependencies (no global singletons).
-- DTOs (internal/dto) isolate HTTP request/response shapes from internal models (internal/model).
-- Except for `/` and `/api/v1/health`, API responses use the unified `{code,msg,data}` envelope.
-- API responses use camelCase JSON field names.
-- Error handling mapping in handlers:
-  - gorm.ErrRecordNotFound -> 404
-  - duplicated-key errors -> 409 (handler code checks errors.Is against the duplicated key error)
-  - repository.ErrDatabaseUnavailable -> 503
+- Keep constructor-based wiring; avoid globals for services, repositories, handlers, or middleware dependencies.
+- API responses use the unified `Response[T]` envelope from `internal/dto/response.go`.
+- Root and health endpoints are the only exceptions to the unified envelope rule.
+- JSON field names in API payloads are camelCase.
+- For Swagger, use the doc-only aliases in `internal/dto/response.go` when needed to keep `data` strongly typed in docs.
+- Handler error mapping is consistent:
+  - `gorm.ErrRecordNotFound` -> 404
+  - duplicated key -> 409
+  - `repository.ErrDatabaseUnavailable` -> 503
   - default -> 500
-- Database optionality: database.Open returns nil when DATABASE_DSN is empty. Repositories detect nil DB and return repository.ErrDatabaseUnavailable. Handlers/services must handle that case.
-- Soft deletes: model.User includes gorm.DeletedAt; Delete uses GORM delete semantics and List uses normal queries (so soft-deleted rows are excluded by GORM by default).
-- Swagger annotations: handlers contain swag comments; use make swagger to regenerate docs (swag requires --parseInternal to include internal packages as done in Makefile).
-- Build for Lambda: Makefile target build-GinFunction uses environment variable ARTIFACTS_DIR and cross-compiles (GOOS=linux). template.yaml expects the bootstrap artifact.
-
-4) Useful file entry points for common tasks
-
-- cmd/server/main.go — run/debug entrypoint
-- internal/app/app.go — app lifecycle and graceful shutdown
-- internal/router/router.go — route registration and middleware
-- internal/database/mysql.go — DB open, ping, migration, and close
-- docs/swagger.yaml — canonical API definitions
-
-5) Other notes for assistant sessions
-
-- Use the Makefile targets when possible (they encapsulate environment and flags).
-- Respect the optional DB behavior: some tests and handlers assume DB may be nil.
-- Go version is pinned in go.mod; prefer using that when suggesting toolchains.
-
----
-
-If you'd like, I can add CI snippets (GitHub Actions) or an MCP server configuration for testing/deploy automation (e.g., SAM/Playwright). Would you like an MCP server configured for this project?
+- `DATABASE_DSN` empty means DB-less mode; repository methods should return `ErrDatabaseUnavailable` instead of assuming a connection exists.
+- Swagger annotations live in handlers; regenerate with `make swagger` after changing them.
+- Local compose services use `.env` and `*_DOCKER` env vars for in-container addresses.
+- Use the existing zap helper/middleware instead of adding new logging paths.
