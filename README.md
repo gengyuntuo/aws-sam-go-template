@@ -89,3 +89,5 @@ mkdocs build
 sam build
 sam deploy --guided
 ```
+
+GitHub Pages 需要在仓库设置里选择 `Deploy from a branch`，并指向 `gh-pages` 分支。
