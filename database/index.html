@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <link rel="shortcut icon" href="../img/favicon.ico" />
+    <title>数据库设计 - 烽火短信平台</title>
+    <link rel="stylesheet" href="../css/theme.css" />
+    <link rel="stylesheet" href="../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "\u6570\u636e\u5e93\u8bbe\u8ba1";
+        var mkdocs_page_input_path = "database.md";
+        var mkdocs_page_url = null;
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script> 
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href=".." class="icon icon-home"> 烽火短信平台
+        </a><div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="..">首页</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../guide/">平台向导</a>
+                </li>
+              </ul>
+              <ul class="current">
+                <li class="toctree-l1 current"><a class="reference internal current" href="#">数据库设计</a>
+    <ul class="current">
+    <li class="toctree-l2"><a class="reference internal" href="#_2">存储选型</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#_3">通用约定</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#_4">现有表</a>
+        <ul>
+    <li class="toctree-l3"><a class="reference internal" href="#users">users（用户表）</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#sms_platform_account">sms_platform_account（短信平台账号表）</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#sms_template_config">sms_template_config （短信模板配置表）</a>
+    </li>
+        </ul>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#_5">规划中的短信相关表</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#dynamodb">DynamoDB 短信请求记录</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#_6">迁移与变更</a>
+    </li>
+    </ul>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../architecture/">项目架构</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../development/">开发说明</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../changelog/">发行记录</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../api/">API</a>
+                </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="..">烽火短信平台</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href=".." class="icon icon-home" aria-label="Docs"></a></li>
+      <li class="breadcrumb-item active">数据库设计</li>
+    <li class="wy-breadcrumbs-aside">
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+                <h1 id="_1">数据库设计</h1>
+<p>本页描述短信平台的数据库设计，包括存储选型、通用约定、现有表结构以及规划中的短信相关表。</p>
+<h2 id="_2">存储选型</h2>
+<ul>
+<li><strong>数据库</strong>：PostgreSQL。</li>
+<li><strong>ORM</strong>：GORM（<code>gorm.io/driver/postgres</code>）。</li>
+<li><strong>迁移</strong>：通过 <code>internal/database</code> 的 <code>Migrate</code> 使用 GORM <code>AutoMigrate</code> 自动建表/补列（见
+  <code>internal/database/postgres.go</code>）。</li>
+<li><strong>DB-less 模式</strong>：当 <code>DATABASE_DSN</code> 为空时不建立连接，仓储层方法返回 <code>ErrDatabaseUnavailable</code>。</li>
+</ul>
+<h2 id="_3">通用约定</h2>
+<ul>
+<li><strong>命名</strong>：Go 结构体使用驼峰，GORM 默认将其映射为下划线蛇形的表名/列名（如结构体 <code>User</code> → 表 <code>users</code>，字段 <code>CreatedAt</code> → 列
+  <code>created_at</code>）。API 载荷 JSON 字段为 camelCase，与数据库列名解耦。</li>
+<li><strong>主键</strong>：模型使用 <code>uint64</code> + <code>primaryKey</code>，由 PostgreSQL 映射为自增 <code>BIGSERIAL</code> 主键。</li>
+<li><strong>时间戳</strong>：统一包含 <code>created_at</code>、<code>updated_at</code>，由 GORM 自动维护。</li>
+<li><strong>软删除</strong>：包含 <code>deleted_at</code>（<code>gorm.DeletedAt</code>）并建索引；删除为逻辑删除，查询默认过滤已删除记录。</li>
+<li><strong>字符编码</strong>：PostgreSQL 数据库使用 UTF-8 编码。</li>
+<li><strong>错误映射</strong>（handler 层统一约定）：<code>gorm.ErrRecordNotFound</code> → 404，唯一键冲突 → 409，<code>ErrDatabaseUnavailable</code> → 503，其它 →
+  500。</li>
+</ul>
+<h2 id="_4">现有表</h2>
+<h3 id="users">users（用户表）</h3>
+<p>对应 <code>internal/model/user.go</code> 中的 <code>User</code>。</p>
+<table>
+<thead>
+<tr>
+<th>列</th>
+<th>类型</th>
+<th>约束</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code></td>
+<td><code>BIGSERIAL</code></td>
+<td>PK</td>
+<td>主键</td>
+</tr>
+<tr>
+<td><code>wwid</code></td>
+<td><code>VARCHAR(6)</code></td>
+<td>NOT NULL, UNIQUE</td>
+<td>WWID</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td><code>VARCHAR(100)</code></td>
+<td>NOT NULL</td>
+<td>用户名</td>
+</tr>
+<tr>
+<td><code>email</code></td>
+<td><code>VARCHAR(255)</code></td>
+<td>NOT NULL, UNIQUE</td>
+<td>邮箱，唯一索引</td>
+</tr>
+<tr>
+<td><code>is_active</code></td>
+<td><code>BOOLEAN</code></td>
+<td>NOT NULL, DEFAULT TRUE</td>
+<td>是否激活</td>
+</tr>
+<tr>
+<td><code>created_at</code></td>
+<td><code>TIMESTAMPTZ</code></td>
+<td></td>
+<td>创建时间，GORM 自动维护</td>
+</tr>
+<tr>
+<td><code>updated_at</code></td>
+<td><code>TIMESTAMPTZ</code></td>
+<td></td>
+<td>更新时间，GORM 自动维护</td>
+</tr>
+</tbody>
+</table>
+<p>索引：</p>
+<ul>
+<li>主键：<code>id</code></li>
+<li>唯一索引：<code>wwid</code>,<code>email</code></li>
+</ul>
+<h3 id="sms_platform_account">sms_platform_account（短信平台账号表）</h3>
+<table>
+<thead>
+<tr>
+<th>列</th>
+<th>类型</th>
+<th>约束</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code></td>
+<td><code>BIGSERIAL</code></td>
+<td>PK</td>
+<td>主键</td>
+</tr>
+<tr>
+<td><code>application</code></td>
+<td><code>VARCHAR(128)</code></td>
+<td>UNIQUE</td>
+<td>应用名称</td>
+</tr>
+<tr>
+<td><code>account</code></td>
+<td><code>VARCHAR(128)</code></td>
+<td>UNIQUE</td>
+<td>账号</td>
+</tr>
+<tr>
+<td><code>password</code></td>
+<td><code>VARCHAR(128)</code></td>
+<td>NOT NULL</td>
+<td>密码</td>
+</tr>
+<tr>
+<td><code>is_active</code></td>
+<td><code>BOOLEAN</code></td>
+<td>NOT NULL, DEFAULT TRUE</td>
+<td>是否激活</td>
+</tr>
+<tr>
+<td><code>ip_whitelist</code></td>
+<td><code>VARCHAR(128)</code></td>
+<td>NOT NULL</td>
+<td>IP 白名单, 多个IP使用英文逗号分隔</td>
+</tr>
+<tr>
+<td><code>api_key</code></td>
+<td><code>VARCHAR(128)</code></td>
+<td>UNIQUE</td>
+<td>应用 Key</td>
+</tr>
+<tr>
+<td><code>secret_key</code></td>
+<td><code>VARCHAR(128)</code></td>
+<td>NOT NULL</td>
+<td>应用 Secret</td>
+</tr>
+<tr>
+<td><code>created_at</code></td>
+<td><code>TIMESTAMPTZ</code></td>
+<td>NOT NULL</td>
+<td>创建时间，GORM 自动维护</td>
+</tr>
+<tr>
+<td><code>updated_at</code></td>
+<td><code>TIMESTAMPTZ</code></td>
+<td>NOT NULL</td>
+<td>更新时间，GORM 自动维护</td>
+</tr>
+</tbody>
+</table>
+<p>索引：</p>
+<ul>
+<li>主键：<code>id</code></li>
+<li>唯一索引：<code>application</code>,<code>account</code>, <code>api_key</code></li>
+</ul>
+<h3 id="sms_template_config">sms_template_config （短信模板配置表）</h3>
+<table>
+<thead>
+<tr>
+<th>列</th>
+<th>类型</th>
+<th>约束</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code></td>
+<td><code>BIGSERIAL</code></td>
+<td>PK</td>
+<td>主键</td>
+</tr>
+<tr>
+<td><code>platform_account</code></td>
+<td><code>BIGINT</code></td>
+<td>NOT NULL, FOREIGN KEY (<code>platform_account</code>) REFERENCES <code>sms_platform_account</code>(<code>id</code>)</td>
+<td>短信平台账户 ID</td>
+</tr>
+<tr>
+<td><code>sign_id</code></td>
+<td><code>VARCHAR(128)</code></td>
+<td>NOT NULL</td>
+<td>短信平台端签名 ID，example: 8c9a109fffcb4af58bbea3edbb5c63b5</td>
+</tr>
+<tr>
+<td><code>sign_name</code></td>
+<td><code>VARCHAR(128)</code></td>
+<td>NOT NULL</td>
+<td>短信平台端签名，example: 公司签名</td>
+</tr>
+<tr>
+<td><code>platform_id</code></td>
+<td><code>VARCHAR(128)</code></td>
+<td>NOT NULL</td>
+<td>短信平台端模板 ID，example: 293fd3aa96f411f18c4d0c42a1e809fa</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td><code>VARCHAR(128)</code></td>
+<td>NOT NULL</td>
+<td>短信平台端模板名称， example: ptTestNew-PT2-AlertMergeTask</td>
+</tr>
+<tr>
+<td><code>type</code></td>
+<td><code>VARCHAR(32)</code></td>
+<td>NOT NULL</td>
+<td>模板类型，example: 通知</td>
+</tr>
+<tr>
+<td><code>content</code></td>
+<td><code>VARCHAR(1024)</code></td>
+<td>NOT NULL</td>
+<td>模板内容</td>
+</tr>
+<tr>
+<td><code>is_active</code></td>
+<td><code>BOOLEAN</code></td>
+<td>NOT NULL, DEFAULT TRUE</td>
+<td>是否激活</td>
+</tr>
+<tr>
+<td><code>created_at</code></td>
+<td><code>TIMESTAMPTZ</code></td>
+<td>NOT NULL</td>
+<td>创建时间，GORM 自动维护</td>
+</tr>
+<tr>
+<td><code>updated_at</code></td>
+<td><code>TIMESTAMPTZ</code></td>
+<td>NOT NULL</td>
+<td>更新时间，GORM 自动维护</td>
+</tr>
+</tbody>
+</table>
+<p>约束: <code>unique (platform_account, platform_id)</code>: 每个短信平台的账户下模板 ID 必须唯一</p>
+<h2 id="_5">规划中的短信相关表</h2>
+<blockquote>
+<p>以下为结合平台「短信下行 / 短信上行」架构的 <strong>设计建议</strong>，尚未在代码中实现，供后续迭代参考。
+落地时通过新增 <code>internal/model</code> 并在 <code>Migrate</code> 中注册即可。</p>
+</blockquote>
+<h2 id="dynamodb">DynamoDB 短信请求记录</h2>
+<p>短信下行请求保存在 <code>SmsRequestsTable</code>，分区键为字符串 <code>reqId</code>。记录包含：</p>
+<ul>
+<li>原始请求：账号 ID、发送类型、签名 ID、模板 ID、变量、手机号及创建时间。</li>
+<li>处理状态：<code>queued</code>、<code>enqueue_failed</code>、<code>processing</code>、<code>submitted</code>、<code>failed</code>。</li>
+<li>Provider 结果：provider 请求 ID、响应码、响应消息、处理错误及最后更新时间。</li>
+</ul>
+<p>发送请求先写入 DynamoDB，再投递 SQS，以保证 API 返回的 <code>reqId</code> 可以用于追踪完整处理状态。</p>
+<h2 id="_6">迁移与变更</h2>
+<ul>
+<li>新增/修改模型后，在 <code>internal/database/postgres.go</code> 的 <code>Migrate</code> 中注册对应模型（<code>AutoMigrate(&amp;model.Xxx{})</code>）。</li>
+<li><code>AutoMigrate</code> 只做增量的建表/加列/加索引， <strong>不会删除列或修改列类型</strong>；破坏性变更需通过独立的迁移脚本人工处理。</li>
+<li>索引与唯一约束应在模型 tag 中声明，保证迁移可复现。</li>
+</ul>
+              
+            </div>
+          </div><footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../guide/" class="btn btn-neutral float-left" title="平台向导"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../architecture/" class="btn btn-neutral float-right" title="项目架构">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+          
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+    
+      <span><a href="../guide/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../architecture/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "..";</script>
+    <script src="../js/theme_extra.js"></script>
+    <script src="../js/theme.js"></script>
+      <script src="../search/main.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

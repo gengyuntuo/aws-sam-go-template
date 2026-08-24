@@ -3,16 +3,16 @@
 <head>
     <meta charset="utf-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="description" content="Gin + GORM + MySQL REST API documentation" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="description" content="基于 Gin + GORM + PostgreSQL 的烽火短信平台文档" />
       <link rel="shortcut icon" href="img/favicon.ico" />
-    <title>AWS SAM Gin</title>
+    <title>烽火短信平台</title>
     <link rel="stylesheet" href="css/theme.css" />
     <link rel="stylesheet" href="css/theme_extra.css" />
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
     
       <script>
         // Current page data
-        var mkdocs_page_name = "Home";
+        var mkdocs_page_name = "\u9996\u9875";
         var mkdocs_page_input_path = "index.md";
         var mkdocs_page_url = null;
       </script>
@@ -30,7 +30,7 @@
     <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
     <div class="wy-side-scroll">
       <div class="wy-side-nav-search">
-          <a href="." class="icon icon-home"> AWS SAM Gin
+          <a href="." class="icon icon-home"> 烽火短信平台
         </a><div role="search">
   <form id ="rtd-search-form" class="wy-form" action="./search.html" method="get">
       <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
@@ -40,13 +40,33 @@
 
       <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
               <ul class="current">
-                <li class="toctree-l1 current"><a class="reference internal current" href="#">Home</a>
+                <li class="toctree-l1 current"><a class="reference internal current" href="#">首页</a>
     <ul class="current">
-    <li class="toctree-l2"><a class="reference internal" href="#_1">本地开发</a>
+    <li class="toctree-l2"><a class="reference internal" href="#_2">平台简介</a>
     </li>
-    <li class="toctree-l2"><a class="reference internal" href="#_2">文档</a>
+    <li class="toctree-l2"><a class="reference internal" href="#_3">文档导航</a>
     </li>
     </ul>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="guide/">平台向导</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="database/">数据库设计</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="architecture/">项目架构</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="development/">开发说明</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="changelog/">发行记录</a>
                 </li>
               </ul>
               <ul>
@@ -60,14 +80,14 @@
     <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
       <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
           <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
-          <a href=".">AWS SAM Gin</a>
+          <a href=".">烽火短信平台</a>
         
       </nav>
       <div class="wy-nav-content">
         <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
   <ul class="wy-breadcrumbs">
     <li><a href="." class="icon icon-home" aria-label="Docs"></a></li>
-      <li class="breadcrumb-item active">Home</li>
+      <li class="breadcrumb-item active">首页</li>
     <li class="wy-breadcrumbs-aside">
     </li>
   </ul>
@@ -76,24 +96,44 @@
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
             <div class="section" itemprop="articleBody">
               
-                <h1 id="aws-sam-gin">AWS SAM Gin</h1>
-<p>基于 Gin、GORM 和 MySQL 的 Go REST API，可本地运行，也可部署到 AWS Lambda。</p>
-<h2 id="_1">本地开发</h2>
-<pre><code class="language-shell">cp .env.example .env
-docker compose up -d
-make run
-</code></pre>
-<h2 id="_2">文档</h2>
+                <h1 id="_1">烽火短信平台</h1>
+<p>本项目是一个基于 <strong>Gin + GORM + PostgreSQL</strong> 构建的短信平台服务。平台提供统一的短信发送、接口管理与消息处理能力，既可在本地容器环境中运行，也可无缝部署至 <strong>AWS Lambda</strong>（通过 AWS SAM）。</p>
+<h2 id="_2">平台简介</h2>
+<p>本平台在第三方短信服务之上进行封装，作为公司内部统一的短信中台对外提供服务。</p>
+<p><strong>为什么不直接对接第三方平台？</strong></p>
+<ol>
+<li>当前合作的短信服务供应商为 <a href="https://www.jinloushiji.cn/">阅信</a>，仅提供了基础的短信发送服务，且只提供单一管理账号，不支持多部门多人员管理。</li>
+<li>鉴于短信平台的控制权仅由专人负责，开发、OPS等职能无法访问短信发送记录。</li>
+<li>统一短信接入流程，由平台为安全、稳定兜底，降低开发、运维成本，也可以在切换供应商时降低对业务系统的影响和切换成本。</li>
+<li>以短信能力为基础，向上扩展出一系列一站式增值服务，进一步降低业务开发成本：<ol>
+<li>短信验证码登录；</li>
+<li>AWS 业务短信告警，例如支持SNS订阅等（待开发，未排期）。</li>
+</ol>
+</li>
+<li>开放短信记录查询服务。</li>
+<li>保留灵活性，转发上行短信与发送状态事件（待开发，未排期）。</li>
+</ol>
+<p>短信平台面向业务系统提供标准化的短信服务接口，核心能力包括：</p>
 <ul>
-<li>API 源定义：<code>docs/swagger.yaml</code></li>
-<li>Swagger 生成：<code>make swagger</code></li>
-<li>MkDocs 配置：<code>mkdocs.yml</code></li>
+<li><strong>短信发送</strong>：通过统一的 REST API 提交短信发送请求。</li>
+<li><strong>异步处理</strong>：借助 AWS SQS 对短信任务进行削峰填谷与异步消费。</li>
+<li><strong>统一响应</strong>：所有 API 采用统一的 <code>Response[T]</code> 响应封装，字段命名遵循 camelCase 规范。</li>
+<li><strong>可观测性</strong>：内置基于 zap 的请求日志与恢复中间件；非发布模式输出 Console 日志，发布模式输出 JSON 日志。</li>
+</ul>
+<h2 id="_3">文档导航</h2>
+<ul>
+<li><a href="guide/">平台向导</a>：短信平台使用指导。</li>
+<li><a href="development/">开发说明</a>：平台项目开发说明。</li>
+<li><a href="architecture/">项目架构</a>：系统的分层设计与模块职责。</li>
+<li><a href="database/">数据库设计</a>：存储选型、表结构与命名约定。</li>
+<li><a href="changelog/">发行记录</a>：各版本的功能变更与修复记录。</li>
+<li><a href="api/">API</a>：接口清单与 Swagger 说明。</li>
 </ul>
               
             </div>
           </div><footer>
     <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
-        <a href="api/" class="btn btn-neutral float-right" title="API">Next <span class="icon icon-circle-arrow-right"></span></a>
+        <a href="guide/" class="btn btn-neutral float-right" title="平台向导">Next <span class="icon icon-circle-arrow-right"></span></a>
     </div>
 
   <hr/>
@@ -117,7 +157,7 @@ make run
     
     
     
-      <span><a href="api/" style="color: #fcfcfc">Next &raquo;</a></span>
+      <span><a href="guide/" style="color: #fcfcfc">Next &raquo;</a></span>
     
   </span>
 </div>
@@ -137,5 +177,5 @@ make run
 
 <!--
 MkDocs version : 1.6.1
-Build Date UTC : 2026-08-20 17:23:37.288097+00:00
+Build Date UTC : 2026-08-24 11:59:36.159873+00:00
 -->

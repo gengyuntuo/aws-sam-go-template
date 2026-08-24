@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <link rel="shortcut icon" href="../img/favicon.ico" />
+    <title>项目架构 - 烽火短信平台</title>
+    <link rel="stylesheet" href="../css/theme.css" />
+    <link rel="stylesheet" href="../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "\u9879\u76ee\u67b6\u6784";
+        var mkdocs_page_input_path = "architecture.md";
+        var mkdocs_page_url = null;
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script> 
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href=".." class="icon icon-home"> 烽火短信平台
+        </a><div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="..">首页</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../guide/">平台向导</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../database/">数据库设计</a>
+                </li>
+              </ul>
+              <ul class="current">
+                <li class="toctree-l1 current"><a class="reference internal current" href="#">项目架构</a>
+    <ul class="current">
+    <li class="toctree-l2"><a class="reference internal" href="#_2">分层与模块职责</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#_3">请求处理流程</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#_4">异步短信处理</a>
+        <ul>
+    <li class="toctree-l3"><a class="reference internal" href="#_5">短信下行处理流程</a>
+    </li>
+        </ul>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#_6">关键约定</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#_7">部署形态</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#_8">烽火平台接口安全认证</a>
+        <ul>
+    <li class="toctree-l3"><a class="reference internal" href="#_9">短信功能接口认证</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#_10">管理功能接口认证</a>
+    </li>
+        </ul>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#_11">烽火平台验证码登录功能</a>
+    </li>
+    </ul>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../development/">开发说明</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../changelog/">发行记录</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../api/">API</a>
+                </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="..">烽火短信平台</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href=".." class="icon icon-home" aria-label="Docs"></a></li>
+      <li class="breadcrumb-item active">项目架构</li>
+    <li class="wy-breadcrumbs-aside">
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+                <h1 id="_1">项目架构</h1>
+<p>短信平台采用清晰的分层架构，核心业务与数据流为 <strong>handler → service → repository → model</strong>，通过构造函数注入完成依赖装配，避免使用全局变量。</p>
+<h2 id="_2">分层与模块职责</h2>
+<table>
+<thead>
+<tr>
+<th>模块</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cmd/server/main.go</code></td>
+<td>HTTP 应用入口（<code>GinFunction</code>）：加载配置、设置 Gin 模式、构建 zap 日志器并启动 HTTP 应用。</td>
+</tr>
+<tr>
+<td><code>cmd/sms-downlink-handler</code></td>
+<td>Lambda 入口（<code>SmsDownlinkHandlerFunction</code>）：消费短信下行接口队列。</td>
+</tr>
+<tr>
+<td><code>cmd/sms-uplink-handler</code></td>
+<td>Lambda 入口（<code>SmsUplinkHandlerFunction</code>）：消费短信上行接口队列。</td>
+</tr>
+<tr>
+<td><code>cmd/dlq-handler</code></td>
+<td>Lambda 入口（<code>DlqHandlerFunction</code>）：消费两条 SQS 死信队列并归档。</td>
+</tr>
+<tr>
+<td><code>internal/lambda/sqs</code></td>
+<td>通用 SQS 消息处理器，供各 Lambda 入口复用（支持批量部分失败）。</td>
+</tr>
+<tr>
+<td><code>internal/config</code></td>
+<td>加载环境变量，自动读取 <code>.env</code>（<code>godotenv</code>）。</td>
+</tr>
+<tr>
+<td><code>internal/app</code></td>
+<td>打开数据库、执行迁移、装配路由并处理优雅关闭。</td>
+</tr>
+<tr>
+<td><code>internal/router</code></td>
+<td>创建 Gin 引擎，安装请求日志与恢复中间件，暴露 <code>/</code>、可选的 <code>/swagger/*any</code> 与 <code>/api/v1</code>。</td>
+</tr>
+<tr>
+<td><code>internal/handler</code></td>
+<td>HTTP 处理器，承载 Swagger 注解，负责请求解析与错误映射。</td>
+</tr>
+<tr>
+<td><code>internal/service</code></td>
+<td>业务逻辑层。</td>
+</tr>
+<tr>
+<td><code>internal/repository</code></td>
+<td>数据访问层，DB-less 模式下返回 <code>ErrDatabaseUnavailable</code>。</td>
+</tr>
+<tr>
+<td><code>internal/model</code></td>
+<td>数据模型定义。</td>
+</tr>
+<tr>
+<td><code>internal/database</code></td>
+<td>基于 GORM/PostgreSQL，支持 <code>DATABASE_DSN</code> 为空时的 DB-less 模式。</td>
+</tr>
+<tr>
+<td><code>internal/dto</code></td>
+<td>统一响应封装 <code>Response[T]</code> 及文档专用别名。</td>
+</tr>
+<tr>
+<td><code>internal/logging</code></td>
+<td>集中式 zap 配置：非发布模式 Console，发布模式 JSON。</td>
+</tr>
+</tbody>
+</table>
+<h2 id="_3">请求处理流程</h2>
+<ol>
+<li>客户端向 <code>/api/v1</code> 提交短信相关请求。</li>
+<li><code>internal/router</code> 的中间件完成请求日志记录与异常恢复。</li>
+<li><code>handler</code> 解析请求并调用 <code>service</code>。</li>
+<li><code>service</code> 执行业务逻辑，通过 <code>repository</code> 访问数据。</li>
+<li><code>repository</code> 借助 GORM 操作 PostgreSQL；无数据库时返回 <code>ErrDatabaseUnavailable</code>。</li>
+<li>结果以统一的 <code>Response[T]</code> 封装返回（根路径与健康检查端点除外）。</li>
+</ol>
+<h2 id="_4">异步短信处理</h2>
+<p>平台通过 AWS SQS 对短信任务进行解耦，划分为两条业务队列，且每条队列都配置独立的死信队列（DLQ）：</p>
+<table>
+<thead>
+<tr>
+<th>队列</th>
+<th>逻辑资源</th>
+<th>队列名</th>
+<th>死信队列</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>短信下行接口队列</td>
+<td><code>SmsDownlinkQueue</code></td>
+<td><code>${StackName}-sms-downlink</code></td>
+<td><code>SmsDownlinkDlq</code> (<code>-sms-downlink-dlq</code>)</td>
+<td>平台向运营商/终端下发短信（MT）。</td>
+</tr>
+<tr>
+<td>短信上行接口队列</td>
+<td><code>SmsUplinkQueue</code></td>
+<td><code>${StackName}-sms-uplink</code></td>
+<td><code>SmsUplinkDlq</code> (<code>-sms-uplink-dlq</code>)</td>
+<td>终端向平台上报短信（MO）。</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>每条业务队列均设置 <code>RedrivePolicy</code>（<code>maxReceiveCount: 3</code>），消费失败超过阈值的消息自动转入对应的死信队列。</li>
+<li>死信队列的消息保留期为 14 天（<code>MessageRetentionPeriod: 1209600</code>）。</li>
+<li>消费函数：<code>SmsDownlinkHandlerFunction</code>（入口 <code>cmd/sms-downlink-handler</code>）与 <code>SmsUplinkHandlerFunction</code>（入口
+  <code>cmd/sms-uplink-handler</code>），启用 <code>ReportBatchItemFailures</code> 实现批量部分失败重试。</li>
+<li>死信归档：<code>DlqHandlerFunction</code> 同时消费两条死信队列，经 Kinesis Firehose 将消息归档至 S3（<code>DlqArchiveBucket</code>）。</li>
+</ul>
+<h3 id="_5">短信下行处理流程</h3>
+<ol>
+<li>短信发送接口使用 UUIDv4 的 16 字节原始值生成 Base62 <code>reqId</code>。</li>
+<li>Service 根据 API Key 和 <code>templateId</code> 查询有效的短信平台账号及模板配置。</li>
+<li>原始发送请求以 <code>queued</code> 状态写入 DynamoDB <code>SmsRequestsTable</code>，分区键为 <code>reqId</code>。</li>
+<li>不包含 provider 密码的下行消息发送到 <code>SmsDownlinkQueue</code>；入队失败时记录状态为 <code>enqueue_failed</code>。</li>
+<li><code>SmsDownlinkHandlerFunction</code> 消费消息，根据账号 ID 从 PostgreSQL 加载 provider 凭据，并调用阅信 provider。</li>
+<li>调用成功后记录 <code>submitted</code> 以及 provider 返回的请求 ID、响应码和响应消息；失败时记录 <code>failed</code>、错误码和错误信息。</li>
+<li>provider 业务拒绝属于终态，不重试；网络、HTTP 解码等瞬时错误由 SQS 重试，超过阈值后进入 DLQ。</li>
+</ol>
+<p>DynamoDB 状态包括：<code>queued</code>、<code>enqueue_failed</code>、<code>processing</code>、<code>submitted</code>、<code>failed</code>。</p>
+<h2 id="_6">关键约定</h2>
+<ul>
+<li>通过构造函数装配 service、repository、handler 与中间件依赖，避免全局变量。</li>
+<li>API 响应统一使用 <code>internal/dto/response.go</code> 中的 <code>Response[T]</code> 封装；根路径与健康检查端点为唯一例外。</li>
+<li>API 载荷的 JSON 字段名使用 camelCase。</li>
+<li>Swagger 注解位于 handler 中，修改后通过 <code>make swagger</code> 重新生成。</li>
+<li>使用既有的 zap 辅助函数与中间件，避免新增额外的日志路径。</li>
+</ul>
+<h2 id="_7">部署形态</h2>
+<ul>
+<li><strong>本地</strong>：Docker Compose + <code>make run</code>。</li>
+<li><strong>AWS Lambda</strong>：通过 AWS SAM 打包部署，<code>make build-GinFunction</code> 构建 Lambda bootstrap。</li>
+<li><code>docs/</code> 保存生成的 Swagger 输出，<code>mkdocs.yml</code> 驱动 GitHub Pages 文档站点。</li>
+</ul>
+<h2 id="_8">烽火平台接口安全认证</h2>
+<h3 id="_9">短信功能接口认证</h3>
+<p>基于 API Key + HMAC-SHA256 签名机制。</p>
+<p>API key生成算法:</p>
+<p>API Key = "ak_" + Substr(Base62(user_id + timestamp + salt), 0, 24)</p>
+<p>Secret Key生成算法：</p>
+<p>Secret Key = "sk_" + Base62(CSPRNG(32))</p>
+<p>客户端发送请求时必须提供 <code>X-Api-Key</code>、<code>X-Timestamp</code>、<code>X-Nonce</code> 和 <code>X-Signature</code>。签名原文按以下格式拼接：</p>
+<pre><code class="language-text">UPPERCASE_HTTP_METHOD + &quot;\n&quot; +
+REQUEST_PATH + &quot;\n&quot; +
+X_TIMESTAMP + &quot;\n&quot; +
+X_NONCE + &quot;\n&quot; +
+LOWERCASE_HEX(SHA256(RAW_REQUEST_BODY))
+</code></pre>
+<p>使用 Secret Key 对上述 UTF-8 字符串计算 HMAC-SHA256，结果以小写十六进制写入 <code>X-Signature</code>。</p>
+<ul>
+<li><code>X-Timestamp</code> 为 UNIX 秒级时间戳，与服务端时间偏差不得超过 5 分钟。</li>
+<li><code>X-Nonce</code> 长度不得超过 32，同一 API Key 在有效时间窗口内不得重复使用相同 nonce。</li>
+<li>服务端使用 Redis <code>SET key value NX EX seconds</code> 原子占用 nonce，实现跨实例防重放。</li>
+<li>API Key 不存在、账号未启用、签名错误、请求过期或 nonce 重复时统一返回 <code>401 unauthorized</code>。</li>
+</ul>
+<h3 id="_10">管理功能接口认证</h3>
+<p>基于 JWT Token。</p>
+<h2 id="_11">烽火平台验证码登录功能</h2>
+              
+            </div>
+          </div><footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../database/" class="btn btn-neutral float-left" title="数据库设计"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../development/" class="btn btn-neutral float-right" title="开发说明">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+          
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+    
+      <span><a href="../database/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../development/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "..";</script>
+    <script src="../js/theme_extra.js"></script>
+    <script src="../js/theme.js"></script>
+      <script src="../search/main.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

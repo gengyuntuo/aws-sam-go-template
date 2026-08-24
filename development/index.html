@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <link rel="shortcut icon" href="../img/favicon.ico" />
+    <title>开发说明 - 烽火短信平台</title>
+    <link rel="stylesheet" href="../css/theme.css" />
+    <link rel="stylesheet" href="../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "\u5f00\u53d1\u8bf4\u660e";
+        var mkdocs_page_input_path = "development.md";
+        var mkdocs_page_url = null;
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script> 
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href=".." class="icon icon-home"> 烽火短信平台
+        </a><div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="..">首页</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../guide/">平台向导</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../database/">数据库设计</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../architecture/">项目架构</a>
+                </li>
+              </ul>
+              <ul class="current">
+                <li class="toctree-l1 current"><a class="reference internal current" href="#">开发说明</a>
+    <ul class="current">
+    <li class="toctree-l2"><a class="reference internal" href="#_2">环境要求</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#_3">配置</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#_4">本地运行</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#_5">短信接口调用</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#_6">测试</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#_7">构建与生成</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#git">Git 钩子</a>
+    </li>
+    <li class="toctree-l2"><a class="reference internal" href="#_8">参考文档</a>
+    </li>
+    </ul>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../changelog/">发行记录</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../api/">API</a>
+                </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="..">烽火短信平台</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href=".." class="icon icon-home" aria-label="Docs"></a></li>
+      <li class="breadcrumb-item active">开发说明</li>
+    <li class="wy-breadcrumbs-aside">
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+                <h1 id="_1">项目开发说明</h1>
+<p>本页介绍短信平台的环境准备、本地运行、测试与接口调用方式。</p>
+<h2 id="_2">环境要求</h2>
+<ul>
+<li>Go：版本以 <code>go.mod</code> 中的 <code>go 1.25.0</code> 为准。</li>
+<li>Docker / Docker Compose：用于启动本地依赖（PostgreSQL 等）。</li>
+<li>Make：用于执行常用构建与测试命令。</li>
+</ul>
+<h2 id="_3">配置</h2>
+<p>平台通过环境变量进行配置，<code>internal/config</code> 会自动读取项目根目录下的 <code>.env</code> 文件（基于 <code>godotenv</code>）。</p>
+<pre><code class="language-shell">cp .env.example .env
+</code></pre>
+<p>关键环境变量：</p>
+<ul>
+<li><code>DATABASE_DSN</code>：数据库连接串。为空时平台以 <strong>DB-less 模式</strong> 运行，仓储层方法会返回 <code>ErrDatabaseUnavailable</code>。</li>
+<li>Compose 内部 PostgreSQL 地址可通过 <code>DATABASE_DSN_DOCKER</code> 覆盖，默认使用 <code>postgres:5432</code>。</li>
+<li>本地 PostgreSQL 示例：<code>postgres://app:app_password@127.0.0.1:5432/app?sslmode=disable</code>。</li>
+<li><code>REDIS_ADDR</code>：Redis 地址；短信接口使用 Redis 原子存储 nonce 以阻止请求重放。为空时应用仍可启动，但短信发送接口认证返回 503。</li>
+<li>Compose 内部 Redis 地址可通过 <code>REDIS_ADDR_DOCKER</code> 覆盖，默认使用 <code>redis:6379</code>。</li>
+<li><code>DYNAMODB_ENDPOINT</code>、<code>SMS_REQUESTS_TABLE</code>：短信请求状态存储配置，本地默认表名为 <code>sms_requests</code>。</li>
+<li><code>SQS_ENDPOINT</code>、<code>SMS_DOWNLINK_QUEUE_URL</code>：短信下行队列配置。</li>
+<li><code>SMS_PROVIDER_BASE_URL</code>：<code>sms-downlink-handler</code> 调用阅信 provider 的基础 URL。</li>
+<li><code>GIN_MODE</code>：Gin 运行模式（<code>debug</code> / <code>release</code> 等），影响日志格式。</li>
+<li>本地 compose 服务使用 <code>.env</code> 与 <code>*_DOCKER</code> 变量作为容器内地址。</li>
+</ul>
+<p>加载 <code>.env</code> 到当前 shell：</p>
+<pre><code class="language-shell">set -a &amp;&amp; . ./.env &amp;&amp; set +a
+</code></pre>
+<h2 id="_4">本地运行</h2>
+<pre><code class="language-shell">docker compose up -d
+make run
+</code></pre>
+<p>服务启动后，主要访问入口：</p>
+<ul>
+<li><code>/</code>：根路径（健康信息，不使用统一响应封装）。</li>
+<li><code>/api/v1</code>：业务接口前缀。</li>
+<li><code>/swagger/*any</code>：可选的 Swagger UI（按配置开启）。</li>
+</ul>
+<h2 id="_5">短信接口调用</h2>
+<p>所有 <code>/api/v1</code> 接口均返回统一的 <code>Response[T]</code> 封装，字段为 camelCase。示例：</p>
+<pre><code class="language-shell">curl -X POST http://localhost:8080/api/v1/... \
+  -H &quot;Content-Type: application/json&quot; \
+  -d '{ &quot;...&quot;: &quot;...&quot; }'
+</code></pre>
+<p>错误码映射约定：</p>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>HTTP 状态码</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>记录不存在（<code>gorm.ErrRecordNotFound</code>）</td>
+<td>404</td>
+</tr>
+<tr>
+<td>唯一键冲突（duplicated key）</td>
+<td>409</td>
+</tr>
+<tr>
+<td>数据库不可用（<code>ErrDatabaseUnavailable</code>）</td>
+<td>503</td>
+</tr>
+<tr>
+<td>其它未预期错误</td>
+<td>500</td>
+</tr>
+</tbody>
+</table>
+<h2 id="_6">测试</h2>
+<pre><code class="language-shell"># 全部测试
+make test          # 等价于 go test ./...
+
+# 单个包
+go test ./internal/router -v
+
+# 单个测试用例
+go test ./internal/router -run '^TestSwaggerDocument$' -v
+</code></pre>
+<h2 id="_7">构建与生成</h2>
+<pre><code class="language-shell">make build              # 构建二进制
+make swagger            # 生成 Swagger 文档
+make build-GinFunction  # 构建 Lambda bootstrap
+</code></pre>
+<h2 id="git">Git 钩子</h2>
+<pre><code class="language-shell">make install-hooks
+make hooks
+</code></pre>
+<ul>
+<li>pre-commit：执行 <code>gofmt -s -w .</code> 与 <code>go vet ./...</code>。</li>
+<li>pre-push：执行 <code>go test ./...</code>。</li>
+</ul>
+<h2 id="_8">参考文档</h2>
+<ol>
+<li><a href="https://www.jinloushiji.cn/help">阅信开发中心</a></li>
+<li><a href="https://www.jinloushiji.cn/%E9%98%85%E4%BF%A1%E7%9F%AD%E4%BF%A1%E5%B9%B3%E5%8F%B0HTTP%E6%8E%A5%E5%8F%A3%E5%8D%8F%E8%AE%AE_%E6%A8%A1%E7%89%88%E6%8E%A5%E5%8F%A3v8.0.1.pdf">短信平台模版接口协议</a></li>
+</ol>
+              
+            </div>
+          </div><footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../architecture/" class="btn btn-neutral float-left" title="项目架构"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../changelog/" class="btn btn-neutral float-right" title="发行记录">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+          
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+    
+      <span><a href="../architecture/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../changelog/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "..";</script>
+    <script src="../js/theme_extra.js"></script>
+    <script src="../js/theme.js"></script>
+      <script src="../search/main.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

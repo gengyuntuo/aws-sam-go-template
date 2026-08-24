@@ -5,7 +5,7 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       <link rel="shortcut icon" href="../img/favicon.ico" />
-    <title>API - AWS SAM Gin</title>
+    <title>API - 烽火短信平台</title>
     <link rel="stylesheet" href="../css/theme.css" />
     <link rel="stylesheet" href="../css/theme_extra.css" />
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
@@ -30,7 +30,7 @@
     <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
     <div class="wy-side-scroll">
       <div class="wy-side-nav-search">
-          <a href=".." class="icon icon-home"> AWS SAM Gin
+          <a href=".." class="icon icon-home"> 烽火短信平台
         </a><div role="search">
   <form id ="rtd-search-form" class="wy-form" action="../search.html" method="get">
       <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
@@ -40,12 +40,34 @@
 
       <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
               <ul>
-                <li class="toctree-l1"><a class="reference internal" href="..">Home</a>
+                <li class="toctree-l1"><a class="reference internal" href="..">首页</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../guide/">平台向导</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../database/">数据库设计</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../architecture/">项目架构</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../development/">开发说明</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../changelog/">发行记录</a>
                 </li>
               </ul>
               <ul class="current">
                 <li class="toctree-l1 current"><a class="reference internal current" href="#">API</a>
     <ul class="current">
+    <li class="toctree-l2"><a class="reference internal" href="#_1">短信平台回调</a>
+    </li>
     </ul>
                 </li>
               </ul>
@@ -56,7 +78,7 @@
     <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
       <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
           <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
-          <a href="..">AWS SAM Gin</a>
+          <a href="..">烽火短信平台</a>
         
       </nav>
       <div class="wy-nav-content">
@@ -113,14 +135,173 @@
 <td><code>/api/v1/users/:id</code></td>
 <td>删除用户</td>
 </tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/sms/platform-accounts</code></td>
+<td>创建短信平台账号</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/sms/platform-accounts</code></td>
+<td>查询短信平台账号列表</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/sms/platform-accounts/:id</code></td>
+<td>查询短信平台账号</td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/sms/platform-accounts/:id</code></td>
+<td>更新短信平台账号</td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/api/v1/sms/platform-accounts/:id</code></td>
+<td>删除短信平台账号</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/sms/template-configs</code></td>
+<td>创建短信模板配置</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/sms/template-configs</code></td>
+<td>查询短信模板配置列表</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/api/v1/sms/template-configs/:id</code></td>
+<td>查询短信模板配置</td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/api/v1/sms/template-configs/:id</code></td>
+<td>更新短信模板配置</td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/api/v1/sms/template-configs/:id</code></td>
+<td>删除短信模板配置</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/sms/messages/batch</code></td>
+<td>群发短信</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/sms/messages/personalized</code></td>
+<td>点对点发送短信</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/sms/verification-codes</code></td>
+<td>发送短信验证码</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/api/v1/sms/verification-codes/verify</code></td>
+<td>验证短信验证码</td>
+</tr>
+<tr>
+<td><code>GET</code>/<code>POST</code></td>
+<td><code>/api/v1/sms/callback</code></td>
+<td>短信平台回调（按 <code>msgtype</code> 分发）</td>
+</tr>
+<tr>
+<td><code>GET</code>/<code>POST</code></td>
+<td><code>/api/v1/sms/callback/uplink</code></td>
+<td>接收上行消息</td>
+</tr>
+<tr>
+<td><code>GET</code>/<code>POST</code></td>
+<td><code>/api/v1/sms/callback/report</code></td>
+<td>接收状态报告</td>
+</tr>
 </tbody>
 </table>
 <p>Swagger 详细定义保存在 <code>docs/swagger.yaml</code>，可通过 <code>make swagger</code> 重新生成。</p>
+<p>四个短信发送与验证码接口均使用 API Key + HMAC-SHA256 认证，签名格式参见
+<a href="../architecture/">项目架构中的认证说明</a>。</p>
+<h2 id="_1">短信平台回调</h2>
+<p>短信平台以 query string（或表单）推送上行消息与状态报告，可共用 <code>/api/v1/sms/callback</code>
+一个地址（按 <code>msgtype</code> 分发），也可分别配置 <code>/uplink</code> 与 <code>/report</code> 两个地址。</p>
+<p>上行消息（<code>msgtype=0</code>）参数：</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>msgtype</code></td>
+<td>固定为 <code>0</code></td>
+</tr>
+<tr>
+<td><code>phone</code></td>
+<td>手机号</td>
+</tr>
+<tr>
+<td><code>subid</code></td>
+<td>扩展号</td>
+</tr>
+<tr>
+<td><code>content</code></td>
+<td>上行短信内容</td>
+</tr>
+<tr>
+<td><code>receivetime</code></td>
+<td>接收时间，格式 <code>yyyyMMddHHmmss</code></td>
+</tr>
+</tbody>
+</table>
+<p>状态报告（<code>msgtype=2</code>）参数：</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>msgtype</code></td>
+<td>固定为 <code>2</code></td>
+</tr>
+<tr>
+<td><code>phone</code></td>
+<td>手机号</td>
+</tr>
+<tr>
+<td><code>reqid</code></td>
+<td>发送批次 ID，与 <code>phone</code> 一起匹配下行消息</td>
+</tr>
+<tr>
+<td><code>receivetime</code></td>
+<td>状态报告接收时间，格式 <code>yyyyMMddHHmmss</code></td>
+</tr>
+<tr>
+<td><code>sendtime</code></td>
+<td>短信下发时间，格式 <code>yyyyMMddHHmmss</code></td>
+</tr>
+<tr>
+<td><code>state</code></td>
+<td>状态报告码，<code>0</code> 表示发送成功</td>
+</tr>
+</tbody>
+</table>
+<p>提交返回码（<code>ReqCode</code>）与状态报告码（<code>State</code>）的完整对照表维护在
+<code>internal/sms/provider/yuexin/codes.go</code>，可通过 <code>yuexin.ReqCodeMessage</code>、
+<code>yuexin.StateMessage</code>、<code>yuexin.IsSubmitSuccess</code>、<code>yuexin.IsDelivered</code> 查询。</p>
               
             </div>
           </div><footer>
     <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
-        <a href=".." class="btn btn-neutral float-left" title="Home"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../changelog/" class="btn btn-neutral float-left" title="发行记录"><span class="icon icon-circle-arrow-left"></span> Previous</a>
     </div>
 
   <hr/>
@@ -143,7 +324,7 @@
   <span class="rst-current-version" data-toggle="rst-current-version">
     
     
-      <span><a href=".." style="color: #fcfcfc">&laquo; Previous</a></span>
+      <span><a href="../changelog/" style="color: #fcfcfc">&laquo; Previous</a></span>
     
     
   </span>
