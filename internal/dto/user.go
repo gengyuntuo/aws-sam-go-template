@@ -7,14 +7,18 @@ import (
 )
 
 type UserRequest struct {
-	Name  string `json:"name" binding:"required,max=100"`
-	Email string `json:"email" binding:"required,email,max=255"`
+	WWID     string `json:"wwid" binding:"required,max=6"`
+	Name     string `json:"name" binding:"required,max=100"`
+	Email    string `json:"email" binding:"required,email,max=255"`
+	IsActive bool   `json:"isActive"`
 }
 
 type UserResponse struct {
 	ID        uint64    `json:"id"`
+	WWID      string    `json:"wwid"`
 	Name      string    `json:"name"`
 	Email     string    `json:"email"`
+	IsActive  bool      `json:"isActive"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
@@ -22,8 +26,10 @@ type UserResponse struct {
 func NewUserResponse(user model.User) UserResponse {
 	return UserResponse{
 		ID:        user.ID,
+		WWID:      user.WWID,
 		Name:      user.Name,
 		Email:     user.Email,
+		IsActive:  user.IsActive,
 		CreatedAt: user.CreatedAt,
 		UpdatedAt: user.UpdatedAt,
 	}

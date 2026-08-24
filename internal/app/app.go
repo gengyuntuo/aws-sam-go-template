@@ -8,9 +8,14 @@ import (
 	"os/signal"
 	"syscall"
 
+	"aws-sam-gin/internal/cache"
+	"aws-sam-gin/internal/cloud"
 	"aws-sam-gin/internal/config"
 	"aws-sam-gin/internal/database"
+	"aws-sam-gin/internal/repository"
 	"aws-sam-gin/internal/router"
+	"aws-sam-gin/internal/service"
+	"aws-sam-gin/internal/sms/downlink"
 
 	"go.uber.org/zap"
 )
@@ -29,9 +34,29 @@ func Run(cfg config.Config, logger *zap.Logger) (runErr error) {
 		return err
 	}
 
+	redisClient, err := cache.OpenRedis(cfg.Redis)
+	if err != nil {
+		return err
+	}
+	if redisClient != nil {
+		defer func() {
+			runErr = errors.Join(runErr, cache.CloseRedis(redisClient))
+		}()
+	}
+
+	awsClients, err := cloud.NewClients(context.Background(), cfg.AWS)
+	if err != nil {
+		return fmt.Errorf("load AWS configuration: %w", err)
+	}
+	smsSender := service.NewSmsSend(
+		repository.NewSmsDelivery(db),
+		downlink.NewDynamoStore(awsClients.DynamoDB, cfg.AWS.SmsRequestsTable),
+		downlink.NewSQSQueue(awsClients.SQS, cfg.AWS.SmsDownlinkQueueURL),
+	)
+
 	server := &http.Server{
 		Addr:              ":" + cfg.Server.Port,
-		Handler:           router.New(db, cfg.EnableSwaggerUI, logger),
+		Handler:           router.New(db, redisClient, smsSender, cfg.EnableSwaggerUI, logger),
 		ReadHeaderTimeout: cfg.Server.ReadHeaderTimeout,
 	}
 

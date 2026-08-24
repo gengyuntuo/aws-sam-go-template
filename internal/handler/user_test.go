@@ -49,7 +49,7 @@ func TestCreateUserUsesEnvelope(t *testing.T) {
 	}).Create)
 
 	recorder := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodPost, "/users", strings.NewReader(`{"name":"Alice","email":"alice@example.com"}`))
+	request := httptest.NewRequest(http.MethodPost, "/users", strings.NewReader(`{"wwid":"AB1234","name":"Alice","email":"alice@example.com","isActive":true}`))
 	request.Header.Set("Content-Type", "application/json")
 	engine.ServeHTTP(recorder, request)
 

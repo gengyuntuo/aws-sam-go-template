@@ -45,8 +45,10 @@ func (h *User) Create(c *gin.Context) {
 	}
 
 	user, err := h.users.Create(c.Request.Context(), service.CreateUserInput{
-		Name:  request.Name,
-		Email: request.Email,
+		WWID:     request.WWID,
+		Name:     request.Name,
+		Email:    request.Email,
+		IsActive: request.IsActive,
 	})
 	if err != nil {
 		writeUserError(c, err)
@@ -137,8 +139,10 @@ func (h *User) Update(c *gin.Context) {
 	}
 
 	user, err := h.users.Update(c.Request.Context(), id, service.UpdateUserInput{
-		Name:  request.Name,
-		Email: request.Email,
+		WWID:     request.WWID,
+		Name:     request.Name,
+		Email:    request.Email,
+		IsActive: request.IsActive,
 	})
 	if err != nil {
 		writeUserError(c, err)
@@ -188,7 +192,7 @@ func writeUserError(c *gin.Context, err error) {
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		dto.Fail(c, http.StatusNotFound, 1, "user not found")
 	case errors.Is(err, gorm.ErrDuplicatedKey):
-		dto.Fail(c, http.StatusConflict, 1, "email already exists")
+		dto.Fail(c, http.StatusConflict, 1, "wwid or email already exists")
 	case errors.Is(err, repository.ErrDatabaseUnavailable):
 		dto.Fail(c, http.StatusServiceUnavailable, 1, "database unavailable")
 	default:

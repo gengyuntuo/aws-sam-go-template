@@ -8,13 +8,17 @@ import (
 )
 
 type CreateUserInput struct {
-	Name  string
-	Email string
+	WWID     string
+	Name     string
+	Email    string
+	IsActive bool
 }
 
 type UpdateUserInput struct {
-	Name  string
-	Email string
+	WWID     string
+	Name     string
+	Email    string
+	IsActive bool
 }
 
 type UserService interface {
@@ -34,7 +38,7 @@ func NewUser(users repository.UserRepository) UserService {
 }
 
 func (s *userService) Create(ctx context.Context, input CreateUserInput) (*model.User, error) {
-	user := &model.User{Name: input.Name, Email: input.Email}
+	user := &model.User{WWID: input.WWID, Name: input.Name, Email: input.Email, IsActive: input.IsActive}
 	if err := s.users.Create(ctx, user); err != nil {
 		return nil, err
 	}
@@ -59,8 +63,10 @@ func (s *userService) Update(
 		return nil, err
 	}
 
+	user.WWID = input.WWID
 	user.Name = input.Name
 	user.Email = input.Email
+	user.IsActive = input.IsActive
 	if err := s.users.Update(ctx, user); err != nil {
 		return nil, err
 	}

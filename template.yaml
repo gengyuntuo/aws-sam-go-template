@@ -5,31 +5,441 @@ Description: >
 
   Sample SAM Template for Go-Gin-Zip
 
+Parameters:
+  EnvTag:
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: '/da/common/environment'
+  LambdaSecurityGroupIds:
+    Type: AWS::SSM::Parameter::Value<List<String>>
+    Default: /da/lambda/securitygroupids
+  LambdaSubnetIds:
+    Type: AWS::SSM::Parameter::Value<List<String>>
+    Default: /da/webapp/subnetids
+  DeployDate:
+    Type: String
+    Default: '08212026'
+  DatabaseDsn:
+    Type: String
+    NoEcho: true
+    Default: ''
+  RedisAddr:
+    Type: String
+    Default: ''
+  RedisPassword:
+    Type: String
+    NoEcho: true
+    Default: ''
+  RedisDb:
+    Type: String
+    Default: '0'
+  SmsProviderBaseUrl:
+    Type: String
+    Default: ''
+
+Mappings:
+  # 开发环境差异化配置, key部分必须为字母, 不可以加下划线等其它符号
+  DeployEnvConfig:
+    DEV:
+      Stage: Dev
+      EnableSwagger: true
+      RetentionInDays: 7
+    PROD:
+      Stage: Prod
+      EnableSwagger: false
+      RetentionInDays: 14
+
 Globals:
   Function:
     Timeout: 10
+    Architectures:
+      - arm64
+    Tags:
+      Developer: gengyuntuo
 
 Resources:
+  GinHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !FindInMap [ DeployEnvConfig, !Ref EnvTag, Stage ]
+      Tags:
+        Developer: gengyuntuo
+
   GinFunction:
     Type: AWS::Serverless::Function
     Properties:
+      FunctionName: !Sub "${AWS::StackName}-gin"
       CodeUri: .
       Handler: bootstrap
       Runtime: provided.al2023
       MemorySize: 256
+      Role: !GetAtt LambdaExecutionRole.Arn
       Environment:
         Variables:
           PORT: 8000
           GIN_MODE: release
+          DATABASE_DSN: !Ref DatabaseDsn
+          REDIS_ADDR: !Ref RedisAddr
+          REDIS_PASSWORD: !Ref RedisPassword
+          REDIS_DB: !Ref RedisDb
+          SMS_REQUESTS_TABLE: !Ref SmsRequestsTable
+          SMS_DOWNLINK_QUEUE_URL: !Ref SmsDownlinkQueue
       Layers:
-        - !Sub arn:aws:lambda:${AWS::Region}:753240598075:layer:LambdaAdapterLayerX86:28
+        - !Sub arn:aws:lambda:${AWS::Region}:753240598075:layer:LambdaAdapterLayerArm64:28
       Events:
         APIEvent:
           Type: HttpApi
+          Properties:
+            ApiId: !Ref GinHttpApi
+    Metadata:
+      BuildMethod: makefile
+
+  # ----- Business SQS queues (each backed by its own dead-letter queue) -----
+
+  # 短信下行接口队列 (SMS downlink / Mobile Terminated)
+  SmsDownlinkQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub "${AWS::StackName}-sms-downlink"
+      VisibilityTimeout: 60
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt SmsDownlinkDlq.Arn
+        maxReceiveCount: 3
+      Tags:
+        - Key: Developer
+          Value: gengyuntuo
+
+  SmsDownlinkDlq:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub "${AWS::StackName}-sms-downlink-dlq"
+      MessageRetentionPeriod: 1209600
+      Tags:
+        - Key: Developer
+          Value: gengyuntuo
+
+  SmsRequestsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-sms-requests"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: reqId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: reqId
+          KeyType: HASH
+      Tags:
+        - Key: Developer
+          Value: gengyuntuo
+
+  # 短信上行接口队列 (SMS uplink / Mobile Originated)
+  SmsUplinkQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub "${AWS::StackName}-sms-uplink"
+      VisibilityTimeout: 60
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt SmsUplinkDlq.Arn
+        maxReceiveCount: 3
+      Tags:
+        - Key: Developer
+          Value: gengyuntuo
+
+  SmsUplinkDlq:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub "${AWS::StackName}-sms-uplink-dlq"
+      MessageRetentionPeriod: 1209600
+      Tags:
+        - Key: Developer
+          Value: gengyuntuo
+
+  # ----- Business SQS consumer functions -----
+
+  # 消费短信下行接口队列
+  SmsDownlinkHandlerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-sms-downlink-handler"
+      CodeUri: .
+      Handler: bootstrap
+      Runtime: provided.al2023
+      MemorySize: 256
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Environment:
+        Variables:
+          GIN_MODE: release
+          SMS_QUEUE_DIRECTION: downlink
+          DATABASE_DSN: !Ref DatabaseDsn
+          SMS_REQUESTS_TABLE: !Ref SmsRequestsTable
+          SMS_PROVIDER_BASE_URL: !Ref SmsProviderBaseUrl
+      Events:
+        SQSEvent:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt SmsDownlinkQueue.Arn
+            BatchSize: 10
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+    Metadata:
+      BuildMethod: makefile
+
+  # 消费短信上行接口队列
+  SmsUplinkHandlerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-sms-uplink-handler"
+      CodeUri: .
+      Handler: bootstrap
+      Runtime: provided.al2023
+      MemorySize: 256
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Environment:
+        Variables:
+          GIN_MODE: release
+          SMS_QUEUE_DIRECTION: uplink
+      Events:
+        SQSEvent:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt SmsUplinkQueue.Arn
+            BatchSize: 10
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+    Metadata:
+      BuildMethod: makefile
+
+  # ----- IAM Roles for Lambda -----
+
+  LambdaExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${AWS::StackName}-lambda-role"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: SqsConsumePolicy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:GetQueueAttributes
+                  - sqs:ChangeMessageVisibility
+                  - sqs:SendMessage
+                Resource:
+                  - !GetAtt SmsDownlinkQueue.Arn
+                  - !GetAtt SmsUplinkQueue.Arn
+              - Effect: Allow
+                Action:
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:GetItem
+                Resource: !GetAtt SmsRequestsTable.Arn
+      Tags:
+        - Key: Developer
+          Value: gengyuntuo
+
+  DlqLambdaExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${AWS::StackName}-dlq-lambda-role"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: SqsAndFirehosePolicy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:GetQueueAttributes
+                  - sqs:ChangeMessageVisibility
+                Resource:
+                  - !GetAtt SmsDownlinkDlq.Arn
+                  - !GetAtt SmsUplinkDlq.Arn
+              - Effect: Allow
+                Action:
+                  - firehose:PutRecord
+                  - firehose:PutRecordBatch
+                Resource: !GetAtt FirehoseDeliveryStream.Arn
+      Tags:
+        - Key: Developer
+          Value: gengyuntuo
+
+  # ----- CloudWatch Log Groups (7-day retention) -----
+
+  GinFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-gin"
+      RetentionInDays: !FindInMap [ DeployEnvConfig, !Ref EnvTag, RetentionInDays ]
+      Tags:
+        - Key: Developer
+          Value: gengyuntuo
+
+  SmsDownlinkHandlerFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-sms-downlink-handler"
+      RetentionInDays: !FindInMap [ DeployEnvConfig, !Ref EnvTag, RetentionInDays ]
+      Tags:
+        - Key: Developer
+          Value: gengyuntuo
+
+  SmsUplinkHandlerFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-sms-uplink-handler"
+      RetentionInDays: !FindInMap [ DeployEnvConfig, !Ref EnvTag, RetentionInDays ]
+      Tags:
+        - Key: Developer
+          Value: gengyuntuo
+
+  DlqHandlerFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-dlq-handler"
+      RetentionInDays: !FindInMap [ DeployEnvConfig, !Ref EnvTag, RetentionInDays ]
+      Tags:
+        - Key: Developer
+          Value: gengyuntuo
+
+  # ----- Firehose + S3 for DLQ archiving -----
+
+  DlqArchiveBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${AWS::StackName}-dlq-archive"
+      Tags:
+        - Key: Developer
+          Value: gengyuntuo
+
+  FirehoseDeliveryRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${AWS::StackName}-firehose-role"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: firehose.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: FirehoseS3Policy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:PutObjectAcl
+                  - s3:GetBucketLocation
+                  - s3:ListBucket
+                Resource:
+                  - !GetAtt DlqArchiveBucket.Arn
+                  - !Sub "${DlqArchiveBucket.Arn}/*"
+      Tags:
+        - Key: Developer
+          Value: gengyuntuo
+
+  FirehoseDeliveryStream:
+    Type: AWS::KinesisFirehose::DeliveryStream
+    Properties:
+      DeliveryStreamName: !Sub "${AWS::StackName}-dlq-stream"
+      DeliveryStreamType: DirectPut
+      S3DestinationConfiguration:
+        BucketARN: !GetAtt DlqArchiveBucket.Arn
+        RoleARN: !GetAtt FirehoseDeliveryRole.Arn
+        Prefix: "dlq-messages/year=!{timestamp:yyyy}/month=!{timestamp:MM}/day=!{timestamp:dd}/"
+        ErrorOutputPrefix: "dlq-errors/!{firehose:error-output-type}/year=!{timestamp:yyyy}/month=!{timestamp:MM}/day=!{timestamp:dd}/"
+        BufferingHints:
+          IntervalInSeconds: 60
+          SizeInMBs: 5
+        CompressionFormat: GZIP
+      Tags:
+        - Key: Developer
+          Value: gengyuntuo
+
+  # Lambda: consumes both SMS dead-letter queues and writes to Firehose
+  DlqHandlerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-dlq-handler"
+      CodeUri: .
+      Handler: bootstrap
+      Runtime: provided.al2023
+      MemorySize: 256
+      Role: !GetAtt DlqLambdaExecutionRole.Arn
+      Environment:
+        Variables:
+          GIN_MODE: release
+          FIREHOSE_STREAM_NAME: !Ref FirehoseDeliveryStream
+      Events:
+        DownlinkDlqSQSEvent:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt SmsDownlinkDlq.Arn
+            BatchSize: 10
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+        UplinkDlqSQSEvent:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt SmsUplinkDlq.Arn
+            BatchSize: 10
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
     Metadata:
       BuildMethod: makefile
 
 Outputs:
   GinApi:
     Description: "API Gateway endpoint URL for Prod stage for Gin function"
-    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/"
+    Value: !Sub "https://${GinHttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/prod/"
+  SmsDownlinkQueueUrl:
+    Description: "SMS downlink queue URL"
+    Value: !Ref SmsDownlinkQueue
+  SmsDownlinkQueueArn:
+    Description: "SMS downlink queue ARN"
+    Value: !GetAtt SmsDownlinkQueue.Arn
+  SmsDownlinkDlqUrl:
+    Description: "SMS downlink dead-letter queue URL"
+    Value: !Ref SmsDownlinkDlq
+  SmsUplinkQueueUrl:
+    Description: "SMS uplink queue URL"
+    Value: !Ref SmsUplinkQueue
+  SmsUplinkQueueArn:
+    Description: "SMS uplink queue ARN"
+    Value: !GetAtt SmsUplinkQueue.Arn
+  SmsUplinkDlqUrl:
+    Description: "SMS uplink dead-letter queue URL"
+    Value: !Ref SmsUplinkDlq
+  FirehoseDeliveryStreamName:
+    Description: "Firehose Delivery Stream Name for DLQ archiving"
+    Value: !Ref FirehoseDeliveryStream
+  DlqArchiveBucketName:
+    Description: "S3 Bucket for DLQ archived messages"
+    Value: !Ref DlqArchiveBucket
+  SmsRequestsTableName:
+    Description: "DynamoDB table containing SMS request states"
+    Value: !Ref SmsRequestsTable

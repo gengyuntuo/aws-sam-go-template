@@ -1,5 +1,5 @@
-site_name: AWS SAM Gin
-site_description: Gin + GORM + MySQL REST API documentation
+site_name: 烽火短信平台
+site_description: 基于 Gin + GORM + PostgreSQL 的烽火短信平台文档
 
 theme:
   name: readthedocs
@@ -8,5 +8,13 @@ docs_dir: docs
 site_dir: site
 
 nav:
-  - Home: index.md
+  - 首页: index.md
+  - 平台向导: guide.md
+  - 数据库设计: database.md
+  - 项目架构: architecture.md
+  - 开发说明: development.md
+  - 发行记录: changelog.md
   - API: api.md
+
+markdown_extensions:
+  - admonition

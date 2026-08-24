@@ -28,9 +28,10 @@ Quick reference for working in this repository.
 - `internal/app` opens the DB, runs migrations, wires the router, and handles graceful shutdown.
 - `internal/router` creates the Gin engine, installs request logging and recovery middleware, exposes `/`, optional `/swagger/*any`, and `/api/v1`.
 - `internal/handler` contains HTTP handlers; `service -> repository -> model` is the core business/data flow.
-- `internal/database` uses GORM/MySQL and supports DB-less mode when `DATABASE_DSN` is empty.
+- `internal/database` uses GORM/PostgreSQL and supports DB-less mode when `DATABASE_DSN` is empty.
 - `internal/logging` centralizes zap setup: Console in non-release modes, JSON in release.
-- `cmd/sqs-handler` is a separate AWS Lambda entrypoint for SQS processing.
+- `cmd/sms-downlink-handler`, `cmd/sms-uplink-handler`, and `cmd/dlq-handler` are separate AWS Lambda entrypoints for the SMS downlink queue, SMS uplink queue, and the shared dead-letter queues respectively; they reuse the generic processor in `internal/lambda/sqs`.
+- SMS send APIs persist requests in DynamoDB, enqueue sanitized messages to the downlink SQS queue, and the downlink Lambda invokes the provider before updating DynamoDB.
 - `docs/` contains generated Swagger output; `mkdocs.yml` drives the GitHub Pages docs site.
 
 ## Key conventions

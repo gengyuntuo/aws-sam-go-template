@@ -13,6 +13,9 @@ import (
 type Config struct {
 	Server          Server
 	Database        Database
+	Redis           Redis
+	AWS             AWS
+	SmsProvider     SmsProvider
 	EnableSwaggerUI bool
 }
 
@@ -30,6 +33,24 @@ type Database struct {
 	ConnMaxLifetime time.Duration
 }
 
+type Redis struct {
+	Addr     string
+	Password string
+	DB       int
+}
+
+type AWS struct {
+	Region              string
+	DynamoDBEndpoint    string
+	SQSEndpoint         string
+	SmsRequestsTable    string
+	SmsDownlinkQueueURL string
+}
+
+type SmsProvider struct {
+	BaseURL string
+}
+
 func Load() (Config, error) {
 	if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return Config{}, fmt.Errorf("load .env: %w", err)
@@ -41,6 +62,11 @@ func Load() (Config, error) {
 	}
 
 	maxOpenConns, err := intEnv("DB_MAX_OPEN_CONNS", 100)
+	if err != nil {
+		return Config{}, err
+	}
+
+	redisDB, err := intEnv("REDIS_DB", 0)
 	if err != nil {
 		return Config{}, err
 	}
@@ -57,6 +83,21 @@ func Load() (Config, error) {
 			MaxIdleConns:    maxIdleConns,
 			MaxOpenConns:    maxOpenConns,
 			ConnMaxLifetime: time.Hour,
+		},
+		Redis: Redis{
+			Addr:     os.Getenv("REDIS_ADDR"),
+			Password: os.Getenv("REDIS_PASSWORD"),
+			DB:       redisDB,
+		},
+		AWS: AWS{
+			Region:              stringEnv("AWS_REGION", "us-east-1"),
+			DynamoDBEndpoint:    os.Getenv("DYNAMODB_ENDPOINT"),
+			SQSEndpoint:         os.Getenv("SQS_ENDPOINT"),
+			SmsRequestsTable:    stringEnv("SMS_REQUESTS_TABLE", "sms_requests"),
+			SmsDownlinkQueueURL: os.Getenv("SMS_DOWNLINK_QUEUE_URL"),
+		},
+		SmsProvider: SmsProvider{
+			BaseURL: os.Getenv("SMS_PROVIDER_BASE_URL"),
 		},
 		EnableSwaggerUI: boolEnv("ENABLE_SWAGGER_UI", false),
 	}, nil

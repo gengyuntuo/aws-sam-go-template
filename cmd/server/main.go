@@ -13,7 +13,7 @@ import (
 
 // @title			AWS SAM Gin API
 // @version		1.0
-// @description	Gin、GORM 和 MySQL 用户管理 API。
+// @description	Gin、GORM 和 PostgreSQL 用户管理 API。
 // @BasePath		/
 func main() {
 	cfg, err := config.Load()

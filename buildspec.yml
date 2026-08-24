@@ -1,0 +1,53 @@
+version: 0.2
+
+# CodeBuild buildspec for SAM deployment.
+#
+# Required environment variables (injected by GitHub Actions via start-build):
+#   TEMPLATE_S3_BUCKET  - S3 bucket containing the packaged SAM template
+#   TEMPLATE_S3_KEY     - S3 key of the packaged template (e.g., aws-sam-go/templates/<sha>.yaml)
+#   STACK_NAME          - CloudFormation stack name to deploy
+#   AWS_DEFAULT_REGION  - Target AWS region
+#
+# CodeBuild service role must have permissions to:
+#   - s3:GetObject on the artifact bucket
+#   - cloudformation:* for the target stack
+#   - iam:PassRole for Lambda execution roles
+#   - All resource permissions declared in template.yaml
+
+phases:
+  install:
+    runtime-versions:
+      python: "3.12"
+    commands:
+      - pip install --quiet aws-sam-cli
+
+  pre_build:
+    commands:
+      - echo "Downloading packaged template from s3://$TEMPLATE_S3_BUCKET/$TEMPLATE_S3_KEY"
+      - aws s3 cp "s3://$TEMPLATE_S3_BUCKET/$TEMPLATE_S3_KEY" packaged.yaml
+
+  build:
+    commands:
+      - echo "Deploying stack $STACK_NAME to $AWS_DEFAULT_REGION"
+      - |
+        sam deploy \
+          --template-file packaged.yaml \
+          --stack-name "$STACK_NAME" \
+          --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM CAPABILITY_AUTO_EXPAND \
+          --no-fail-on-empty-changeset \
+          --region "$AWS_DEFAULT_REGION"
+
+  post_build:
+    commands:
+      - echo "Deployment complete for stack $STACK_NAME"
+      - |
+        aws cloudformation describe-stacks \
+          --stack-name "$STACK_NAME" \
+          --region "$AWS_DEFAULT_REGION" \
+          --query 'Stacks[0].Outputs' \
+          --output table
+
+artifacts:
+  files:
+    - packaged.yaml
+  name: deployment-template

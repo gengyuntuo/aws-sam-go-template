@@ -1,0 +1,138 @@
+name: Build and Deploy
+
+on:
+  push:
+    branches:
+      - dev
+  workflow_dispatch:
+
+# Cancel in-progress runs on the same branch
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+# Required for OIDC token request
+permissions:
+  id-token: write
+  contents: read
+
+# Required GitHub Secrets:
+#   AWS_ROLE_ARN          - IAM Role ARN that trusts GitHub OIDC (token.actions.githubusercontent.com)
+#   SAM_ARTIFACT_BUCKET   - S3 bucket for SAM build artifacts and packaged templates
+#
+# Required GitHub Variables (or override with secrets):
+#   AWS_REGION            - Target AWS region (default: us-east-1)
+#   SAM_STACK_NAME        - CloudFormation stack name (default: aws-sam-go)
+#   CODEBUILD_PROJECT_NAME - CodeBuild project name
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run tests
+        run: go test ./...
+
+  build-and-deploy:
+    name: Build and Deploy
+    runs-on: ubuntu-latest
+    needs: test
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      STACK_NAME: ${{ vars.SAM_STACK_NAME || 'aws-sam-go' }}
+      ARTIFACT_BUCKET: ${{ secrets.SAM_ARTIFACT_BUCKET }}
+      CODEBUILD_PROJECT: ${{ vars.CODEBUILD_PROJECT_NAME }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up SAM CLI
+        uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: SAM Build
+        run: sam build
+
+      - name: SAM Package
+        run: |
+          sam package \
+            --s3-bucket "$ARTIFACT_BUCKET" \
+            --s3-prefix "$STACK_NAME" \
+            --output-template-file packaged.yaml \
+            --region "$AWS_REGION"
+
+      - name: Upload packaged template to S3
+        id: upload
+        run: |
+          TEMPLATE_KEY="${STACK_NAME}/templates/${{ github.sha }}.yaml"
+          aws s3 cp packaged.yaml "s3://$ARTIFACT_BUCKET/$TEMPLATE_KEY"
+          echo "template_key=$TEMPLATE_KEY" >> "$GITHUB_OUTPUT"
+          echo "Uploaded template: s3://$ARTIFACT_BUCKET/$TEMPLATE_KEY"
+
+      - name: Trigger CodeBuild deployment
+        id: start-build
+        run: |
+          BUILD_ID=$(aws codebuild start-build \
+            --project-name "$CODEBUILD_PROJECT" \
+            --environment-variables-override \
+              name=TEMPLATE_S3_BUCKET,value="$ARTIFACT_BUCKET",type=PLAINTEXT \
+              name=TEMPLATE_S3_KEY,value="${{ steps.upload.outputs.template_key }}",type=PLAINTEXT \
+              name=STACK_NAME,value="$STACK_NAME",type=PLAINTEXT \
+              name=AWS_DEFAULT_REGION,value="$AWS_REGION",type=PLAINTEXT \
+            --query 'build.id' \
+            --output text)
+          echo "build_id=$BUILD_ID" >> "$GITHUB_OUTPUT"
+          echo "Triggered CodeBuild build: $BUILD_ID"
+
+      - name: Wait for CodeBuild to complete
+        run: |
+          BUILD_ID="${{ steps.start-build.outputs.build_id }}"
+          echo "Polling build status for: $BUILD_ID"
+
+          while true; do
+            STATUS=$(aws codebuild batch-get-builds \
+              --ids "$BUILD_ID" \
+              --query 'builds[0].buildStatus' \
+              --output text)
+            echo "Status: $STATUS"
+
+            case "$STATUS" in
+              SUCCEEDED)
+                echo "Deployment succeeded!"
+                exit 0
+                ;;
+              FAILED|FAULT|TIMED_OUT|STOPPED)
+                echo "Deployment failed with status: $STATUS"
+                LOGS_URL=$(aws codebuild batch-get-builds \
+                  --ids "$BUILD_ID" \
+                  --query 'builds[0].logs.deepLink' \
+                  --output text)
+                echo "CodeBuild logs: $LOGS_URL"
+                exit 1
+                ;;
+            esac
+            sleep 15
+          done
